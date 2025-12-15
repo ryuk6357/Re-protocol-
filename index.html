@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Spin The Bottle</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+body{
+  margin:0;
+  font-family:Segoe UI,sans-serif;
+  background:#0b0b0f;
+  color:white;
+  text-align:center;
+}
+
+h1{
+  margin:16px 0;
+  color:#ff7ad9;
+}
+
+button,input{
+  padding:10px 16px;
+  margin:6px;
+  border-radius:8px;
+  border:none;
+  font-size:16px;
+}
+
+button{
+  background:linear-gradient(135deg,#ff7ad9,#7c7cff);
+  color:white;
+  cursor:pointer;
+}
+
+input{
+  background:#1a1a25;
+  color:white;
+  border:1px solid #ff7ad9;
+}
+
+.hidden{display:none;}
+
+.game-area{
+  width:420px;
+  height:420px;
+  margin:20px auto;
+  position:relative;
+  border-radius:50%;
+  background:conic-gradient(
+    #ff7ad9,
+    #7c7cff,
+    #6dffb8,
+    #ffd86d,
+    #ff7ad9
+  );
+}
+
+.bottle{
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:160px;
+  height:160px;
+  background:url("https://i.ibb.co/nqVdXy8v/image-1.png") center no-repeat;
+  background-size:contain;
+  transform:translate(-50%,-50%) rotate(0deg);
+  transition:transform 4s ease-out;
+  cursor:pointer;
+}
+
+.player{
+  position:absolute;
+  transform:translate(-50%,-50%);
+  font-size:14px;
+  font-weight:600;
+  color:white;
+  text-shadow:0 0 4px black;
+}
+
+.result{
+  margin-top:14px;
+  font-size:18px;
+}
+
+.td-box{
+  margin-top:14px;
+}
+
+.truth{
+  background:linear-gradient(135deg,#b66dff,#ff7ad9);
+}
+
+.dare{
+  background:linear-gradient(135deg,#ff4d9d,#ff7ad9);
+}
+</style>
+</head>
+
+<body>
+
+<h1>Spin The Bottle</h1>
+
+<div id="mode">
+  <button onclick="localMode()">Play on One Device</button>
+  <button onclick="roomMode()">Create or Join Room</button>
+</div>
+
+<div id="setup" class="hidden">
+  <input id="nameInput" placeholder="Enter player name">
+  <button onclick="addPlayer()">Add</button>
+  <p id="count"></p>
+  <button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="room" class="hidden">
+  <p>Share this link</p>
+  <input id="roomLink" readonly>
+  <button onclick="shareLink()">Share</button>
+</div>
+
+<div id="game" class="hidden">
+
+  <button id="enableSound" class="hidden">
+    Tap once to enable sound
+  </button>
+
+  <div class="game-area" id="area">
+    <div class="bottle" id="bottle" onclick="spin()"></div>
+  </div>
+
+  <div class="result" id="result">Tap bottle to spin</div>
+
+  <div class="td-box hidden" id="td">
+    <button class="truth" onclick="showTruth()">Truth</button>
+    <button class="dare" onclick="showDare()">Dare</button>
+  </div>
+
+  <div class="result" id="question"></div>
+</div>
+
+<audio id="spinSound" preload="auto">
+  <source src="https://files.catbox.moe/x821vj.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const channel=new BroadcastChannel("spin-room")
+
+let players=[]
+let rotation=0
+let selected=""
+let isRoom=false
+
+const spinSound=document.getElementById("spinSound")
+const enableSound=document.getElementById("enableSound")
+
+const truths=[
+  "Who here stalks Discord the most",
+  "Who pretends to sleep but is online",
+  "Who would leak alpha accidentally",
+  "Who joined Web3 for vibes not money",
+  "Who will stay longest in this group"
+]
+
+const dares=[
+  "Send a random emoji right now",
+  "Say gRe loudly",
+  "Change your status for 5 minutes",
+  "Send a funny GIF",
+  "Ping your best friend"
+]
+
+enableSound.onclick=()=>{
+  spinSound.play().then(()=>{
+    spinSound.pause()
+    spinSound.currentTime=0
+    enableSound.classList.add("hidden")
+  })
+}
+
+function localMode(){
+  mode.classList.add("hidden")
+  setup.classList.remove("hidden")
+}
+
+function roomMode(){
+  isRoom=true
+  const id=Math.random().toString(36).slice(2,8)
+  location.hash=id
+  mode.classList.add("hidden")
+  setup.classList.remove("hidden")
+  room.classList.remove("hidden")
+  roomLink.value=location.href
+}
+
+function shareLink(){
+  navigator.clipboard.writeText(location.href)
+  alert("Link copied")
+}
+
+function addPlayer(){
+  const n=nameInput.value.trim()
+  if(!n||players.length>=20)return
+  players.push(n)
+  nameInput.value=""
+  update()
+  if(isRoom)channel.postMessage(players)
+}
+
+function update(){
+  count.innerText=`Players ${players.length} / 20`
+}
+
+function startGame(){
+  if(players.length<2)return
+  setup.classList.add("hidden")
+  room.classList.add("hidden")
+  game.classList.remove("hidden")
+  enableSound.classList.remove("hidden")
+  render()
+}
+
+function render(){
+  const area=document.getElementById("area")
+  document.querySelectorAll(".player").forEach(e=>e.remove())
+  const r=170,c=210,step=360/players.length
+
+  players.forEach((p,i)=>{
+    const a=(step*i-90)*Math.PI/180
+    const x=c+r*Math.cos(a)
+    const y=c+r*Math.sin(a)
+    const d=document.createElement("div")
+    d.className="player"
+    d.style.left=x+"px"
+    d.style.top=y+"px"
+    d.innerText=p
+    area.appendChild(d)
+  })
+}
+
+function spin(){
+  if(players.length<2)return
+
+  spinSound.currentTime=0
+  spinSound.play()
+
+  const i=Math.floor(Math.random()*players.length)
+  const angle=360/players.length*i+90
+  rotation+=360*4+angle
+  bottle.style.transform=`translate(-50%,-50%) rotate(${rotation}deg)`
+
+  selected=players[i]
+  result.innerText="Spinning..."
+  question.innerText=""
+  td.classList.add("hidden")
+
+  setTimeout(()=>{
+    result.innerText=`Selected ${selected}`
+    td.classList.remove("hidden")
+  },4000)
+}
+
+function showTruth(){
+  question.innerText="Truth: "+truths[Math.floor(Math.random()*truths.length)]
+  td.classList.add("hidden")
+}
+
+function showDare(){
+  question.innerText="Dare: "+dares[Math.floor(Math.random()*dares.length)]
+  td.classList.add("hidden")
+}
+
+channel.onmessage=e=>{
+  players=e.data
+  update()
+}
+</script>
+
+</body>
+</html>
